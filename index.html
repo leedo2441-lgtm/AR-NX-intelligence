@@ -628,8 +628,8 @@
   const TF_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0";
   const IS_MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   const LOCAL_MODELS = [
-    { id: "HuggingFaceTB/SmolLM2-135M-Instruct", label: "ARαNX Mini", note: "135M · 폰에서도 동작, 한국어는 약함" },
-    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · PC 권장, 한국어가 더 자연스러움" },
+    { id: "onnx-community/gemma-3-270m-it-ONNX", label: "ARαNX Gemma", note: "270M · 폰 기본, 다국어 지원", dtype: "q4f16", device: "wasm", webgpuDtype: "q4" },
+    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · PC 권장, 한국어가 더 자연스러움", dtype: "q4" },
   ];
   const SERVER_DEFAULTS = { baseUrl: "http://localhost:11434/v1", apiKey: "", model: "gemma3" };
 
@@ -653,7 +653,7 @@
     reader: null,
     serverOk: null,
     query: "",
-    local: { gen: null, id: null, loading: false, ready: false, tf: null },
+    local: { gen: null, id: null, loading: false, ready: false, tf: null, device: null, forceWasm: false },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -749,10 +749,15 @@
         }
       };
 
+      const info = localInfo();
+      const useWebGPU = !!info.webgpuDtype && hasGPU && !IS_MOBILE && !state.local.forceWasm;
+      const localDtype = useWebGPU ? info.webgpuDtype : (info.dtype || "q4");
+      const localDevice = useWebGPU ? "webgpu" : (info.device || (hasGPU && !IS_MOBILE ? "webgpu" : "wasm"));
+
       try {
         L.gen = await pipeline("text-generation", state.localId, {
-          device: hasGPU && !IS_MOBILE ? "webgpu" : "wasm",
-          dtype: "q4",
+          device: localDevice,
+          dtype: localDtype,
           progress_callback,
         });
       } catch (gpuErr) {
@@ -761,11 +766,12 @@
         setStatus("GPU 가속을 쓸 수 없어 기본 모드로 다시 준비하는 중입니다…", 0);
         L.gen = await pipeline("text-generation", state.localId, {
           device: "wasm",
-          dtype: "q4",
+          dtype: info.dtype || "q4",
           progress_callback,
         });
       }
       L.id = state.localId;
+      L.device = localDevice;
       L.ready = true;
       setStatus("");
       return L.gen;
@@ -780,6 +786,9 @@
     }
   }
 
+  const FIRST_TOKEN_LIMIT_SEC = 90;
+  const SYSTEM_PROMPT = "당신은 ARαNX입니다. 항상 자연스러운 한국어로, 짧고 정확하게 답하세요. 모르면 모른다고 말하세요.";
+
   async function generateLocal(history, reply) {
     const gen = await ensureLocalModel();
     const { TextStreamer, StoppingCriteria, StoppingCriteriaList } = state.local.tf;
@@ -790,21 +799,70 @@
       }
     }
 
+    let gotToken = false;
     const streamer = new TextStreamer(gen.tokenizer, {
       skip_prompt: true,
       skip_special_tokens: true,
       callback_function: (text) => {
+        if (state.aborted) return;
+        gotToken = true;
         reply.content += text;
         renderStage();
       },
     });
 
-    await gen(history, {
-      max_new_tokens: IS_MOBILE ? 256 : 512,
-      do_sample: true,
-      temperature: 0.7,
+    const messages = [{ role: "system", content: SYSTEM_PROMPT }, ...history];
+    const run = gen(messages, {
+      max_new_tokens: IS_MOBILE ? 200 : 512,
+      do_sample: false,
+      repetition_penalty: 1.15,
       streamer,
       stopping_criteria: new StoppingCriteriaList([new StopOnAbort()]),
+    });
+
+    await watchGeneration(run, () => gotToken);
+
+    // WebGPU에서 출력이 깨지면(빈 답변, <unused…> 토큰) WASM 모드로 바꿔 다음 질문부터 적용합니다.
+    if (state.local.device === "webgpu" && (!reply.content.trim() || /<unused\d+>/.test(reply.content))) {
+      state.local.forceWasm = true;
+      state.local.gen = null;
+      state.local.id = null;
+      reply.content = "";
+      throw new Error("WebGPU에서 답변이 깨져서 기본 모드(WASM)로 전환했습니다. 질문을 다시 보내 주세요.");
+    }
+  }
+
+  // 글자가 나오지 않거나 중지를 눌렀을 때도 화면이 멈추지 않도록 감시합니다.
+  function watchGeneration(run, hasToken) {
+    return new Promise((resolve, reject) => {
+      const started = Date.now();
+      const timer = setInterval(() => {
+        const sec = Math.round((Date.now() - started) / 1000);
+
+        if (state.aborted) {
+          clearInterval(timer);
+          setStatus("");
+          resolve();
+          return;
+        }
+
+        if (hasToken()) {
+          setStatus("");
+          return;
+        }
+
+        setStatus("답변 준비 중… " + sec + "초 경과 (기기 성능에 따라 오래 걸릴 수 있습니다)");
+        if (sec >= FIRST_TOKEN_LIMIT_SEC) {
+          clearInterval(timer);
+          setStatus("");
+          reject(new Error("이 기기에서 답변을 시작하지 못했습니다. 중지 후 다시 시도하거나, 더 가벼운 모델을 선택해 주세요."));
+        }
+      }, 1000);
+
+      run.then(
+        () => { clearInterval(timer); setStatus(""); resolve(); },
+        (err) => { clearInterval(timer); setStatus(""); reject(err); }
+      );
     });
   }
 
@@ -1115,9 +1173,12 @@
     chat.messages.push(reply);
 
     // 답변 자리를 제외한 이전 대화만 모델에 보냅니다.
+    // 기록이 길수록 폰에서 느려지므로, 모델에는 최근 6개(3턴)만 보냅니다.
     const history = chat.messages
       .filter((m) => m !== reply && !m.error)
-      .map(({ role, content }) => ({ role, content }));
+      .map(({ role, content }) => ({ role, content }))
+      .slice(-6);
+    while (history.length && history[0].role !== "user") history.shift();
 
     renderAll();
     setStreaming(true);
