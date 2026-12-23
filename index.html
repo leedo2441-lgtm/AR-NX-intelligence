@@ -1,22 +1,1136 @@
-ARαNX
-AARαNX
-새 채팅
-채팅 검색
-최근
-새 대화
-모델 선택
-서버 새로고침
-내장 모델 · 이 브라우저에서 실행
-서버 모델 · 연결 설정의 주소 사용
-추가
-무엇을 도와드릴까요?
-아래에 질문을 입력하거나 제안을 골라 시작하세요.
-중지
-AI 답변은 부정확할 수 있습니다. 중요한 내용은 한 번 더 확인하세요.
-연결 설정
-서버 모델을 쓸 때만 필요합니다. 내장 모델은 설정 없이 바로 사용할 수 있습니다.
-API 주소 (OpenAI 호환)
-Ollama 기본값은 http://localhost:11434/v1 입니다. vLLM은 http://서버:8000/v1 형식입니다.
-API 키 (필요한 경우만)
-취소
-저장
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ARαNX</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --side: #f5f6f8;
+    --hover: #e9ebef;
+    --line: #e4e6eb;
+    --text: #1d2026;
+    --muted: #6b7280;
+    --accent: #3b6fe0;
+    --accent-soft: #e8efff;
+    --accent-ink: #ffffff;
+    --ok: #22a06b;
+    --danger: #c2410c;
+    --col: 760px;
+    --radius: 16px;
+    --shadow: 0 16px 40px rgba(16, 24, 40, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15.5px/1.65 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    display: flex;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.35; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { width: 20px; height: 20px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: 268px;
+    flex-shrink: 0;
+    background: var(--side);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 4px;
+  }
+  .side-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.01em;
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    padding: 9px 10px;
+    text-align: left;
+    color: var(--text);
+    font-size: 15px;
+  }
+  .nav-item:hover { background: var(--hover); }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 4px 2px 8px;
+    color: var(--muted);
+  }
+  .search-box input {
+    flex: 1;
+    border: 0;
+    outline: none;
+    background: transparent;
+    padding: 8px 0;
+    font-size: 14.5px;
+    min-width: 0;
+  }
+  .search-box input::placeholder { color: var(--muted); }
+
+  .section-label { font-size: 12.5px; color: var(--muted); padding: 12px 10px 6px; }
+  .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .chat-item {
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    padding: 9px 10px;
+    text-align: left;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14.5px;
+  }
+  .chat-item:hover { background: var(--hover); }
+  .chat-item.active { background: var(--hover); font-weight: 600; }
+  .empty-list { color: var(--muted); font-size: 14px; padding: 8px 10px; }
+
+  .side-bottom {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    margin-top: 6px;
+  }
+  .btn-new {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    border-radius: 999px;
+    padding: 10px 14px;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .btn-new:hover { filter: brightness(1.05); }
+  .btn-new svg { width: 18px; height: 18px; }
+
+  .scrim { display: none; }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .topbar { height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 14px; flex-shrink: 0; }
+  .btn-menu { display: none; }
+
+  .model-wrap { position: relative; }
+  .model-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 14.5px;
+    font-weight: 600;
+    max-width: 320px;
+  }
+  .model-btn:hover { filter: brightness(0.97); }
+  .model-btn svg { width: 16px; height: 16px; }
+  .model-btn .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .dot.off { background: var(--danger); }
+  .dot.loading { background: #e0a400; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  .picker {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 340px;
+    max-width: calc(100vw - 28px);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 8px;
+    display: none;
+    z-index: 30;
+  }
+  .picker.open { display: block; }
+  .picker-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 8px; }
+  .picker-head strong { font-size: 14px; }
+  .group-label { font-size: 12px; color: var(--muted); padding: 10px 10px 4px; }
+  .link-btn {
+    background: none;
+    border: 0;
+    color: var(--accent);
+    font-size: 13px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .link-btn:hover { background: var(--accent-soft); }
+  .picker-status { font-size: 12.5px; color: var(--muted); padding: 0 8px 6px; }
+  .picker-status.error { color: var(--danger); }
+  .model-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .model-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 9px;
+    padding: 10px;
+    text-align: left;
+  }
+  .model-option:hover { background: var(--hover); }
+  .model-option.selected { background: var(--accent-soft); }
+  .model-text { display: flex; flex-direction: column; min-width: 0; }
+  .model-text .label { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .model-text .note { font-size: 12px; color: var(--muted); }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 2px 8px;
+    margin-left: 6px;
+  }
+  .model-option .check { color: var(--accent); font-size: 14px; visibility: hidden; }
+  .model-option.selected .check { visibility: visible; }
+  .picker-add { display: flex; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .picker-add input {
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 14px;
+    outline: none;
+  }
+  .picker-add input:focus { border-color: var(--accent); }
+  .picker-add button {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    border-radius: 9px;
+    padding: 0 14px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .topbar .spacer { flex: 1; }
+
+  /* ---------- Conversation ---------- */
+  .stage { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .stage.is-empty { justify-content: center; }
+
+  .welcome { text-align: center; padding: 0 20px 22px; }
+  .welcome h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .welcome p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+
+  .suggest {
+    width: 100%;
+    max-width: 600px;
+    margin: 26px auto 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0 16px;
+    gap: 2px;
+  }
+  .suggest button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+    padding: 11px 12px;
+    text-align: left;
+    color: var(--text);
+    font-size: 15px;
+  }
+  .suggest button:hover { background: var(--hover); }
+  .suggest svg { color: var(--muted); }
+
+  .messages { padding: 28px 20px 16px; display: flex; flex-direction: column; gap: 22px; }
+  .messages > * { width: 100%; max-width: var(--col); margin: 0 auto; }
+
+  .msg { display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { white-space: pre-wrap; word-break: break-word; max-width: 85%; }
+  .msg.user .bubble { background: var(--hover); border-radius: 20px; padding: 10px 16px; }
+  .msg.assistant .bubble { max-width: 100%; padding-top: 2px; }
+  .msg.error .bubble { color: var(--danger); font-size: 14.5px; }
+  .cursor::after {
+    content: "▍";
+    color: var(--accent);
+    margin-left: 2px;
+    animation: blink 1s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- Composer ---------- */
+  .composer { padding: 8px 20px 18px; flex-shrink: 0; }
+  .status-line {
+    max-width: 760px;
+    margin: 0 auto 8px;
+    font-size: 13px;
+    color: var(--muted);
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-line.show { display: flex; }
+  .progress {
+    flex: 1;
+    height: 4px;
+    background: var(--hover);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+  .composer-row {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    padding: 8px 8px 8px 20px;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, 0.05);
+    transition: border-color 0.15s ease;
+  }
+  .composer-row:focus-within { border-color: #c9ccd3; }
+  textarea {
+    flex: 1;
+    resize: none;
+    background: transparent;
+    border: 0;
+    outline: none;
+    padding: 9px 0;
+    min-height: 26px;
+    max-height: 200px;
+    font-size: 15.5px;
+  }
+  textarea::placeholder { color: var(--muted); }
+  .send-btn {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .send-btn svg { width: 18px; height: 18px; }
+  .stop-btn {
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    padding: 0 14px;
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .stop-btn:hover { color: var(--text); }
+  .disclaimer { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+
+  /* ---------- Settings dialog ---------- */
+  dialog {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px;
+    width: min(440px, calc(100vw - 32px));
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(16, 24, 40, 0.35); }
+  dialog h3 { margin: 0 0 4px; font-size: 18px; }
+  dialog .sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  .field { display: block; margin-bottom: 16px; }
+  .field span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12.5px; margin: -6px 0 18px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .dialog-actions button {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 999px;
+    padding: 9px 16px;
+  }
+  .dialog-actions .primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: transparent;
+    font-weight: 600;
+  }
+
+  /* ---------- Narrow screens ---------- */
+  @media (max-width: 760px) {
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 40;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      box-shadow: var(--shadow);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .scrim { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.3); z-index: 35; }
+    .scrim.show { display: block; }
+    .btn-menu { display: inline-flex; }
+    .welcome h1 { font-size: 24px; }
+    .messages { padding: 20px 14px 12px; }
+    .composer { padding: 6px 12px 14px; }
+    .composer-row { padding-left: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar { transition: none; }
+    .cursor::after, .dot.loading { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="side-top">
+    <div class="brand"><span class="brand-mark">A</span>ARαNX</div>
+    <button class="icon-btn" id="closeSide" type="button" aria-label="사이드바 닫기" title="닫기">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+  </div>
+
+  <button class="nav-item" id="newChatNav" type="button">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    새 채팅
+  </button>
+  <button class="nav-item" id="searchToggle" type="button">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    채팅 검색
+  </button>
+
+  <div class="search-box" id="searchBox" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    <input id="searchInput" placeholder="대화 제목으로 찾기" autocomplete="off" />
+  </div>
+
+  <div class="section-label">최근</div>
+  <div class="chat-list" id="chatList"></div>
+
+  <div class="side-bottom">
+    <button class="btn-new" id="newChat" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      새 대화
+    </button>
+    <button class="icon-btn" id="openSettings" type="button" aria-label="연결 설정" title="연결 설정">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<main>
+  <header class="topbar">
+    <button class="icon-btn btn-menu" id="menuBtn" type="button" aria-label="사이드바 열기">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
+    </button>
+
+    <div class="model-wrap">
+      <button class="model-btn" id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>
+        <span class="dot" id="statusDot"></span>
+        <span class="name" id="modelLabel"></span>
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+
+      <div class="picker" id="picker" role="listbox">
+        <div class="picker-head">
+          <strong>모델 선택</strong>
+          <button class="link-btn" id="refreshModels" type="button">서버 새로고침</button>
+        </div>
+        <div class="group-label">내장 모델 · 이 브라우저에서 실행</div>
+        <ul class="model-list" id="localList"></ul>
+        <div class="group-label">서버 모델 · 연결 설정의 주소 사용</div>
+        <div class="picker-status" id="pickerStatus"></div>
+        <ul class="model-list" id="serverList"></ul>
+        <form class="picker-add" id="addForm">
+          <input id="customModel" placeholder="서버 모델 직접 입력 (예: gemma3:4b)" autocomplete="off" />
+          <button type="submit">추가</button>
+        </form>
+      </div>
+    </div>
+    <span class="spacer"></span>
+  </header>
+
+  <div class="stage" id="stage">
+    <div id="welcome" class="welcome">
+      <h1>무엇을 도와드릴까요?</h1>
+      <p>아래에 질문을 입력하거나 제안을 골라 시작하세요.</p>
+    </div>
+    <div class="suggest" id="suggest"></div>
+    <div class="messages" id="messages" hidden></div>
+  </div>
+
+  <div class="composer">
+    <div class="status-line" id="statusLine">
+      <span id="statusText"></span>
+      <div class="progress"><span id="progressBar"></span></div>
+    </div>
+    <form class="composer-row" id="composer">
+      <textarea id="input" rows="1" placeholder="ARαNX에게 물어보세요"></textarea>
+      <button class="stop-btn" id="stopBtn" type="button" hidden>중지</button>
+      <button class="send-btn" id="sendBtn" type="submit" aria-label="보내기" title="보내기">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+    </form>
+    <p class="disclaimer">AI 답변은 부정확할 수 있습니다. 중요한 내용은 한 번 더 확인하세요.</p>
+  </div>
+</main>
+
+<dialog id="settingsDialog">
+  <h3>연결 설정</h3>
+  <p class="sub">서버 모델을 쓸 때만 필요합니다. 내장 모델은 설정 없이 바로 사용할 수 있습니다.</p>
+  <label class="field">
+    <span>API 주소 (OpenAI 호환)</span>
+    <input id="baseUrl" placeholder="http://localhost:11434/v1" />
+  </label>
+  <p class="hint">Ollama 기본값은 http://localhost:11434/v1 입니다. vLLM은 http://서버:8000/v1 형식입니다.</p>
+  <label class="field">
+    <span>API 키 (필요한 경우만)</span>
+    <input id="apiKey" type="password" placeholder="비워두면 전송하지 않음" />
+  </label>
+  <div class="dialog-actions">
+    <button type="button" id="cancelSettings">취소</button>
+    <button type="button" class="primary" id="saveSettings">저장</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  /* ---------- Config ---------- */
+
+  // 브라우저 내장 모델. Transformers.js가 Hugging Face에서 가중치를 받아 실행합니다.
+  const TF_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0";
+  const LOCAL_MODELS = [
+    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · 가볍고 빠름" },
+    { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "ARαNX Plus", note: "1.5B · 더 정확함, 용량 큼" },
+  ];
+  const SERVER_DEFAULTS = { baseUrl: "http://localhost:11434/v1", apiKey: "", model: "gemma3" };
+  const SUGGESTIONS = [
+    { text: "이 개념을 쉽게 설명해 줘", icon: "M4 19V5l8 4 8-4v14l-8-4z" },
+    { text: "글을 자연스럽게 다듬어 줘", icon: "M4 20h4l10-10-4-4L4 16z" },
+    { text: "간단한 코드 예제를 작성해 줘", icon: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" },
+    { text: "이 내용을 세 줄로 요약해 줘", icon: "M5 7h14M5 12h14M5 17h9" },
+  ];
+
+  // 설정과 대화는 메모리에만 보관합니다. 새로고침하면 초기화됩니다.
+  const state = {
+    engine: "local",                 // "local" | "server"
+    localId: LOCAL_MODELS[0].id,
+    settings: { ...SERVER_DEFAULTS },
+    serverModels: [SERVER_DEFAULTS.model],
+    chats: [],
+    activeId: null,
+    streaming: false,
+    aborted: false,
+    reader: null,
+    serverOk: null,
+    query: "",
+    local: { gen: null, id: null, loading: false, ready: false, tf: null },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const sidebar = $("sidebar");
+  const scrim = $("scrim");
+  const chatListEl = $("chatList");
+  const stage = $("stage");
+  const welcome = $("welcome");
+  const suggestEl = $("suggest");
+  const messagesEl = $("messages");
+  const inputEl = $("input");
+  const sendBtn = $("sendBtn");
+  const stopBtn = $("stopBtn");
+  const dialog = $("settingsDialog");
+  const picker = $("picker");
+  const modelBtn = $("modelBtn");
+  const localList = $("localList");
+  const serverList = $("serverList");
+  const pickerStatus = $("pickerStatus");
+  const statusLine = $("statusLine");
+  const statusText = $("statusText");
+  const progressBar = $("progressBar");
+
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const activeChat = () => state.chats.find((c) => c.id === state.activeId);
+  const baseUrl = () => state.settings.baseUrl.replace(/\/$/, "");
+  const authHeaders = () => {
+    const h = { "Content-Type": "application/json" };
+    if (state.settings.apiKey) h.Authorization = "Bearer " + state.settings.apiKey;
+    return h;
+  };
+  const localInfo = () => LOCAL_MODELS.find((m) => m.id === state.localId);
+  const currentLabel = () =>
+    state.engine === "local" ? localInfo().label : state.settings.model;
+
+  /* ---------- Built-in model engine ---------- */
+
+  function setStatus(text, percent) {
+    statusLine.classList.toggle("show", !!text);
+    statusText.textContent = text || "";
+    if (typeof percent === "number") progressBar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+  }
+
+  async function ensureLocalModel() {
+    const L = state.local;
+    if (L.gen && L.id === state.localId) return L.gen;
+    if (L.loading) throw new Error("모델을 이미 불러오는 중입니다.");
+
+    L.loading = true;
+    L.ready = false;
+    renderModelLabel();
+    setStatus("내장 모델을 준비하는 중입니다… 처음 한 번만 내려받습니다.", 0);
+
+    try {
+      if (!L.tf) L.tf = await import(TF_URL);
+      const { pipeline } = L.tf;
+      const hasGPU = !!navigator.gpu;
+
+      L.gen = await pipeline("text-generation", state.localId, {
+        device: hasGPU ? "webgpu" : "wasm",
+        dtype: "q4",
+        progress_callback: (p) => {
+          if (p.status === "progress" && typeof p.progress === "number") {
+            setStatus("모델 내려받는 중… " + Math.round(p.progress) + "%", p.progress);
+          }
+        },
+      });
+      L.id = state.localId;
+      L.ready = true;
+      setStatus("");
+      return L.gen;
+    } catch (err) {
+      L.gen = null;
+      L.id = null;
+      setStatus("");
+      throw new Error("내장 모델을 불러오지 못했습니다. 브라우저가 WebGPU를 지원하는지, 인터넷 연결이 되는지 확인해 주세요. (" + err.message + ")");
+    } finally {
+      L.loading = false;
+      renderModelLabel();
+    }
+  }
+
+  async function generateLocal(history, reply) {
+    const gen = await ensureLocalModel();
+    const { TextStreamer, StoppingCriteria, StoppingCriteriaList } = state.local.tf;
+
+    class StopOnAbort extends StoppingCriteria {
+      _call(inputIds) {
+        return inputIds.map(() => state.aborted);
+      }
+    }
+
+    const streamer = new TextStreamer(gen.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (text) => {
+        reply.content += text;
+        renderStage();
+      },
+    });
+
+    await gen(history, {
+      max_new_tokens: 512,
+      do_sample: true,
+      temperature: 0.7,
+      streamer,
+      stopping_criteria: new StoppingCriteriaList([new StopOnAbort()]),
+    });
+  }
+
+  /* ---------- Server engine ---------- */
+
+  async function generateServer(history, reply) {
+    const res = await fetch(baseUrl() + "/chat/completions", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ model: state.settings.model, messages: history, stream: true }),
+    });
+    if (!res.ok) throw new Error("서버 응답 오류 (" + res.status + ")");
+    state.serverOk = true;
+
+    const reader = res.body.getReader();
+    state.reader = reader;
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const data = line.replace(/^data:\s*/, "").trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (delta) {
+            reply.content += delta;
+            renderStage();
+          }
+        } catch (_) {
+          // 쪼개져 들어온 청크는 무시합니다.
+        }
+      }
+    }
+  }
+
+  /* ---------- Model picker ---------- */
+
+  function renderModelLabel() {
+    $("modelLabel").textContent = currentLabel();
+    const dot = $("statusDot");
+    dot.classList.toggle("loading", state.local.loading);
+    dot.classList.toggle("off", state.engine === "server" && state.serverOk === false);
+  }
+
+  function optionButton({ label, note, badge, selected, onPick }) {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "model-option" + (selected ? " selected" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(selected));
+
+    const text = document.createElement("span");
+    text.className = "model-text";
+    const top = document.createElement("span");
+    top.className = "label";
+    top.textContent = label;
+    if (badge) {
+      const b = document.createElement("span");
+      b.className = "badge";
+      b.textContent = badge;
+      top.appendChild(b);
+    }
+    text.appendChild(top);
+    if (note) {
+      const n = document.createElement("span");
+      n.className = "note";
+      n.textContent = note;
+      text.appendChild(n);
+    }
+
+    const check = document.createElement("span");
+    check.className = "check";
+    check.textContent = "✓";
+
+    btn.append(text, check);
+    btn.onclick = onPick;
+    li.appendChild(btn);
+    return li;
+  }
+
+  function renderModelList() {
+    localList.innerHTML = "";
+    for (const m of LOCAL_MODELS) {
+      localList.appendChild(
+        optionButton({
+          label: m.label,
+          note: m.note,
+          badge: state.local.loading && state.localId === m.id ? "불러오는 중" : (state.local.ready && state.local.id === m.id ? "준비됨" : ""),
+          selected: state.engine === "local" && state.localId === m.id,
+          onPick: () => {
+            state.engine = "local";
+            state.localId = m.id;
+            closePicker();
+            renderAll();
+          },
+        })
+      );
+    }
+
+    serverList.innerHTML = "";
+    for (const name of state.serverModels) {
+      serverList.appendChild(
+        optionButton({
+          label: name,
+          selected: state.engine === "server" && state.settings.model === name,
+          onPick: () => {
+            state.engine = "server";
+            state.settings.model = name;
+            closePicker();
+            renderAll();
+          },
+        })
+      );
+    }
+  }
+
+  function setPickerStatus(text, isError = false) {
+    pickerStatus.textContent = text;
+    pickerStatus.classList.toggle("error", isError);
+  }
+
+  async function loadServerModels() {
+    setPickerStatus("서버에서 모델 목록을 불러오는 중…");
+    try {
+      const res = await fetch(baseUrl() + "/models", { headers: authHeaders() });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      const ids = (json.data || []).map((m) => m.id).filter(Boolean);
+      state.serverModels = [...new Set([...ids, ...state.serverModels])];
+      state.serverOk = true;
+      setPickerStatus(ids.length ? `서버에서 ${ids.length}개 모델을 찾았습니다.` : "서버에 모델이 없습니다. 직접 추가해 주세요.");
+    } catch (_) {
+      state.serverOk = false;
+      setPickerStatus("서버에 연결할 수 없습니다. 주소를 확인하거나 직접 추가하세요.", true);
+    }
+    renderModelList();
+    renderModelLabel();
+  }
+
+  function openPicker() {
+    picker.classList.add("open");
+    modelBtn.setAttribute("aria-expanded", "true");
+    renderModelList();
+    loadServerModels();
+  }
+  function closePicker() {
+    picker.classList.remove("open");
+    modelBtn.setAttribute("aria-expanded", "false");
+  }
+
+  modelBtn.onclick = (e) => {
+    e.stopPropagation();
+    picker.classList.contains("open") ? closePicker() : openPicker();
+  };
+  $("refreshModels").onclick = loadServerModels;
+  $("addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("customModel").value.trim();
+    if (!name) return;
+    if (!state.serverModels.includes(name)) state.serverModels.push(name);
+    state.engine = "server";
+    state.settings.model = name;
+    $("customModel").value = "";
+    closePicker();
+    renderAll();
+  });
+  document.addEventListener("click", (e) => {
+    if (!picker.contains(e.target) && !modelBtn.contains(e.target)) closePicker();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closePicker();
+  });
+
+  /* ---------- Sidebar ---------- */
+
+  function openSidebar() {
+    sidebar.classList.add("open");
+    scrim.classList.add("show");
+  }
+  function closeSidebar() {
+    sidebar.classList.remove("open");
+    scrim.classList.remove("show");
+  }
+  $("menuBtn").onclick = openSidebar;
+  $("closeSide").onclick = closeSidebar;
+  scrim.onclick = closeSidebar;
+
+  $("searchToggle").onclick = () => {
+    const box = $("searchBox");
+    box.hidden = !box.hidden;
+    if (!box.hidden) $("searchInput").focus();
+    else {
+      state.query = "";
+      $("searchInput").value = "";
+      renderChatList();
+    }
+  };
+  $("searchInput").addEventListener("input", (e) => {
+    state.query = e.target.value.trim().toLowerCase();
+    renderChatList();
+  });
+
+  function renderChatList() {
+    chatListEl.innerHTML = "";
+    const list = state.chats.filter((c) => c.title.toLowerCase().includes(state.query));
+    if (list.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-list";
+      empty.textContent = state.chats.length ? "검색 결과가 없습니다." : "아직 대화가 없습니다.";
+      chatListEl.appendChild(empty);
+      return;
+    }
+    for (const chat of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chat-item" + (chat.id === state.activeId ? " active" : "");
+      btn.textContent = chat.title;
+      btn.onclick = () => {
+        state.activeId = chat.id;
+        closeSidebar();
+        renderAll();
+      };
+      chatListEl.appendChild(btn);
+    }
+  }
+
+  /* ---------- Conversation rendering ---------- */
+
+  function renderSuggestions() {
+    suggestEl.innerHTML = "";
+    for (const s of SUGGESTIONS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + s.icon + '"/></svg><span></span>';
+      btn.querySelector("span").textContent = s.text;
+      btn.onclick = () => send(s.text);
+      suggestEl.appendChild(btn);
+    }
+  }
+
+  function renderStage() {
+    const chat = activeChat();
+    const hasMessages = !!chat && chat.messages.length > 0;
+
+    welcome.hidden = hasMessages;
+    suggestEl.hidden = hasMessages;
+    messagesEl.hidden = !hasMessages;
+    stage.classList.toggle("is-empty", !hasMessages);
+
+    messagesEl.innerHTML = "";
+    if (!hasMessages) return;
+
+    for (const m of chat.messages) messagesEl.appendChild(buildMessage(m));
+    stage.scrollTop = stage.scrollHeight;
+  }
+
+  function buildMessage(m) {
+    const row = document.createElement("div");
+    row.className = "msg " + m.role + (m.error ? " error" : "");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble" + (m.streaming ? " cursor" : "");
+    bubble.textContent = m.content;
+    row.appendChild(bubble);
+    return row;
+  }
+
+  function renderAll() {
+    renderChatList();
+    renderStage();
+    renderModelLabel();
+    renderModelList();
+  }
+
+  function setStreaming(on) {
+    state.streaming = on;
+    sendBtn.hidden = on;
+    stopBtn.hidden = !on;
+    inputEl.disabled = on;
+  }
+
+  /* ---------- Chat ---------- */
+
+  function newChat() {
+    const chat = { id: uid(), title: "새 대화", messages: [] };
+    state.chats.unshift(chat);
+    state.activeId = chat.id;
+    renderAll();
+    inputEl.focus();
+  }
+
+  async function send(text) {
+    if (!text.trim() || state.streaming) return;
+    if (!activeChat()) newChat();
+    const chat = activeChat();
+
+    if (chat.messages.length === 0) chat.title = text.trim().slice(0, 24);
+    chat.messages.push({ role: "user", content: text });
+
+    const reply = { role: "assistant", content: "", streaming: true };
+    chat.messages.push(reply);
+
+    // 답변 자리를 제외한 이전 대화만 모델에 보냅니다.
+    const history = chat.messages
+      .filter((m) => m !== reply && !m.error)
+      .map(({ role, content }) => ({ role, content }));
+
+    renderAll();
+    setStreaming(true);
+    state.aborted = false;
+    state.reader = null;
+
+    try {
+      if (state.engine === "local") {
+        await generateLocal(history, reply);
+      } else {
+        await generateServer(history, reply);
+      }
+    } catch (err) {
+      if (!state.aborted) {
+        if (state.engine === "server") state.serverOk = false;
+        reply.error = true;
+        reply.content =
+          err.message +
+          (state.engine === "server"
+            ? "\n연결 설정의 API 주소와 서버 실행 여부를 확인해 주세요. 웹 파일을 직접 열었다면 Ollama에서 OLLAMA_ORIGINS=\"*\" 설정이 필요할 수 있습니다."
+            : "");
+      }
+    } finally {
+      if (state.aborted && !reply.content) reply.content = "(중지됨)";
+      reply.streaming = false;
+      state.reader = null;
+      setStreaming(false);
+      renderAll();
+      inputEl.focus();
+    }
+  }
+
+  /* ---------- Events ---------- */
+
+  $("composer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = inputEl.value;
+    if (!text.trim() || state.streaming) return;
+    inputEl.value = "";
+    autoGrow();
+    send(text);
+  });
+
+  inputEl.addEventListener("keydown", (e) => {
+    // 한글 조합 중 Enter는 글자 확정이므로 전송하지 않습니다.
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      $("composer").requestSubmit();
+    }
+  });
+
+  function autoGrow() {
+    inputEl.style.height = "auto";
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + "px";
+  }
+  inputEl.addEventListener("input", autoGrow);
+
+  stopBtn.onclick = () => {
+    state.aborted = true;
+    state.reader?.cancel().catch(() => {});
+  };
+
+  const startNewChat = () => {
+    closeSidebar();
+    newChat();
+  };
+  $("newChat").onclick = startNewChat;
+  $("newChatNav").onclick = startNewChat;
+
+  $("openSettings").onclick = () => {
+    $("baseUrl").value = state.settings.baseUrl;
+    $("apiKey").value = state.settings.apiKey;
+    dialog.showModal();
+  };
+  $("cancelSettings").onclick = () => dialog.close();
+  $("saveSettings").onclick = () => {
+    state.settings.baseUrl = $("baseUrl").value.trim() || SERVER_DEFAULTS.baseUrl;
+    state.settings.apiKey = $("apiKey").value.trim();
+    state.serverOk = null;
+    dialog.close();
+    renderAll();
+  };
+
+  renderSuggestions();
+  newChat();
+  renderModelLabel();
+})();
+</script>
+</body>
+</html>
