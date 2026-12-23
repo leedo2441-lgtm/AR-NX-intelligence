@@ -632,7 +632,7 @@
     { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · PC 권장, 한국어가 더 자연스러움", dtype: "q4" },
     { id: "onnx-community/Qwen3-0.6B-ONNX", label: "ARαNX X", note: "0.6B · Qwen3 · PC 권장 (실험)", dtype: "q4f16", device: "wasm", webgpuDtype: "q4f16" },
   ];
-  const SERVER_DEFAULTS = { baseUrl: "http://localhost:11434/v1", apiKey: "", model: "gemma3" };
+  const SERVER_DEFAULTS = { baseUrl: "https://aranx-ai.leedo2441.workers.dev/v1", apiKey: "", model: "@cf/google/gemma-4-26b-a4b-it" };
 
   const SUGGESTIONS = [
     { text: "이 개념을 쉽게 설명해 줘", icon: "M4 19V5l8 4 8-4v14l-8-4z" },
@@ -643,7 +643,7 @@
 
   // 설정과 대화는 메모리에만 보관합니다. 새로고침하면 초기화됩니다.
   const state = {
-    engine: "local",                 // "local" | "server"
+    engine: "server",                // "local" | "server"
     localId: IS_MOBILE ? LOCAL_MODELS[0].id : LOCAL_MODELS[1].id,
     settings: { ...SERVER_DEFAULTS },
     serverModels: [SERVER_DEFAULTS.model],
@@ -924,36 +924,39 @@
     const res = await fetch(baseUrl() + "/chat/completions", {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({ model: state.settings.model, messages: history, stream: true }),
+      body: JSON.stringify({
+        model: state.settings.model,
+        messages: history,
+        stream: false,
+        max_tokens: 1024
+      }),
     });
-    if (!res.ok) throw new Error("서버 응답 오류 (" + res.status + ")");
-    state.serverOk = true;
 
-    const reader = res.body.getReader();
-    state.reader = reader;
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop();
-      for (const line of lines) {
-        const data = line.replace(/^data:\s*/, "").trim();
-        if (!data || data === "[DONE]") continue;
-        try {
-          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (delta) {
-            reply.content += delta;
-            renderStage();
-          }
-        } catch (_) {
-          // 쪼개져 들어온 청크는 무시합니다.
-        }
-      }
+    if (!res.ok) {
+      let detail = "";
+      try {
+        const err = await res.json();
+        detail = err.error?.message || err.error || err.detail || "";
+      } catch (_) {}
+      throw new Error(
+        "서버 응답 오류 (" + res.status + ")" +
+        (detail ? ": " + detail : "")
+      );
     }
+
+    const data = await res.json();
+    const content =
+      data.choices?.[0]?.message?.content ??
+      data.response ??
+      "";
+
+    if (typeof content !== "string" || !content.trim()) {
+      throw new Error("서버에서 빈 답변을 받았습니다.");
+    }
+
+    state.serverOk = true;
+    reply.content = content;
+    renderStage();
   }
 
   /* ---------- Model picker ---------- */
