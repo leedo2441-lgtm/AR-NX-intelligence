@@ -453,6 +453,8 @@
     font-weight: 600;
   }
 
+  [hidden] { display: none !important; }
+
   /* ---------- Narrow screens ---------- */
   @media (max-width: 760px) {
     .sidebar {
@@ -604,6 +606,7 @@
     { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "ARαNX Plus", note: "1.5B · 더 정확함, 용량 큼" },
   ];
   const SERVER_DEFAULTS = { baseUrl: "http://localhost:11434/v1", apiKey: "", model: "gemma3" };
+
   const SUGGESTIONS = [
     { text: "이 개념을 쉽게 설명해 줘", icon: "M4 19V5l8 4 8-4v14l-8-4z" },
     { text: "글을 자연스럽게 다듬어 줘", icon: "M4 20h4l10-10-4-4L4 16z" },
@@ -682,16 +685,37 @@
       if (!L.tf) L.tf = await import(TF_URL);
       const { pipeline } = L.tf;
       const hasGPU = !!navigator.gpu;
+      const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+      const lowMemory = (navigator.deviceMemory && navigator.deviceMemory < 4) || mobile;
+      if (lowMemory && state.localId === "onnx-community/Qwen2.5-1.5B-Instruct") {
+        throw new Error("이 기기는 메모리가 부족해 ARαNX Plus를 실행하기 어렵습니다. ARαNX Lite를 선택해 주세요.");
+      }
 
-      L.gen = await pipeline("text-generation", state.localId, {
-        device: hasGPU ? "webgpu" : "wasm",
-        dtype: "q4",
-        progress_callback: (p) => {
-          if (p.status === "progress" && typeof p.progress === "number") {
-            setStatus("모델 내려받는 중… " + Math.round(p.progress) + "%", p.progress);
-          }
-        },
-      });
+      const progress_callback = (p) => {
+        if (p.status !== "progress" || typeof p.progress !== "number") return;
+        if (p.progress >= 99) {
+          setStatus("모델을 기기에 올리는 중입니다. 1~2분 걸릴 수 있으니 창을 닫지 마세요.", 100);
+        } else {
+          setStatus("모델 내려받는 중… " + Math.round(p.progress) + "%", p.progress);
+        }
+      };
+
+      try {
+        L.gen = await pipeline("text-generation", state.localId, {
+          device: hasGPU ? "webgpu" : "wasm",
+          dtype: "q4",
+          progress_callback,
+        });
+      } catch (gpuErr) {
+        if (!hasGPU) throw gpuErr;
+        // WebGPU 초기화가 실패하면 WASM으로 한 번 더 시도합니다.
+        setStatus("GPU 가속을 쓸 수 없어 기본 모드로 다시 준비하는 중입니다…", 0);
+        L.gen = await pipeline("text-generation", state.localId, {
+          device: "wasm",
+          dtype: "q4",
+          progress_callback,
+        });
+      }
       L.id = state.localId;
       L.ready = true;
       setStatus("");
