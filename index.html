@@ -725,6 +725,15 @@
     if (typeof percent === "number") progressBar.style.width = Math.max(0, Math.min(100, percent)) + "%";
   }
 
+  // 라이브러리가 Error 객체 말고 숫자나 빈 값을 던지는 경우도 읽을 수 있게 바꿉니다.
+  function describeError(err) {
+    console.error("[ARαNX] 오류 원본:", err);
+    if (err instanceof Error) return err.message || err.name || "알 수 없는 오류";
+    if (typeof err === "number") return "런타임 오류 코드 " + err + " (기기 메모리 부족일 가능성이 큽니다)";
+    if (typeof err === "string") return err;
+    try { return JSON.stringify(err) || String(err); } catch (_) { return String(err); }
+  }
+
   async function ensureLocalModel() {
     const L = state.local;
     if (L.gen && L.id === state.localId) return L.gen;
@@ -779,7 +788,7 @@
       L.gen = null;
       L.id = null;
       setStatus("");
-      throw new Error("내장 모델을 불러오지 못했습니다. 브라우저가 WebGPU를 지원하는지, 인터넷 연결이 되는지 확인해 주세요. (" + err.message + ")");
+      throw new Error("내장 모델을 불러오지 못했습니다. 브라우저가 WebGPU를 지원하는지, 인터넷 연결이 되는지 확인해 주세요. (" + describeError(err) + ")");
     } finally {
       L.loading = false;
       renderModelLabel();
@@ -1196,7 +1205,7 @@
         if (state.engine === "server") state.serverOk = false;
         reply.error = true;
         reply.content =
-          err.message +
+          describeError(err) +
           (state.engine === "server"
             ? "\n연결 설정의 API 주소와 서버 실행 여부를 확인해 주세요. 웹 파일을 직접 열었다면 Ollama에서 OLLAMA_ORIGINS=\"*\" 설정이 필요할 수 있습니다."
             : "");
