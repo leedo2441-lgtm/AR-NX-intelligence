@@ -862,7 +862,7 @@
     const systemText = state.localId.includes("Qwen3") ? SYSTEM_PROMPT + " /no_think" : SYSTEM_PROMPT;
     const messages = [{ role: "system", content: systemText }, ...history];
     const run = gen(messages, {
-      max_new_tokens: IS_MOBILE ? 200 : 512,
+      max_new_tokens: IS_MOBILE ? 200 : 1024,
       do_sample: false,
       repetition_penalty: 1.15,
       streamer,
@@ -1226,7 +1226,7 @@
     const history = chat.messages
       .filter((m) => m !== reply && !m.error)
       .map(({ role, content }) => ({ role, content }))
-      .slice(-6);
+      .slice(IS_MOBILE ? -6 : -16);
     while (history.length && history[0].role !== "user") history.shift();
 
     renderAll();
