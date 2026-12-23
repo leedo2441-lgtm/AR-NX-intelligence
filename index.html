@@ -601,9 +601,10 @@
 
   // 브라우저 내장 모델. Transformers.js가 Hugging Face에서 가중치를 받아 실행합니다.
   const TF_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0";
+  const IS_MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   const LOCAL_MODELS = [
-    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · 가볍고 빠름" },
-    { id: "onnx-community/Qwen2.5-1.5B-Instruct", label: "ARαNX Plus", note: "1.5B · 더 정확함, 용량 큼" },
+    { id: "onnx-community/SmolLM2-135M-Instruct", label: "ARαNX Mini", note: "135M · 폰에서도 동작, 한국어는 약함" },
+    { id: "onnx-community/Qwen2.5-0.5B-Instruct", label: "ARαNX Lite", note: "0.5B · PC 권장, 한국어가 더 자연스러움" },
   ];
   const SERVER_DEFAULTS = { baseUrl: "http://localhost:11434/v1", apiKey: "", model: "gemma3" };
 
@@ -617,7 +618,7 @@
   // 설정과 대화는 메모리에만 보관합니다. 새로고침하면 초기화됩니다.
   const state = {
     engine: "local",                 // "local" | "server"
-    localId: LOCAL_MODELS[0].id,
+    localId: IS_MOBILE ? LOCAL_MODELS[0].id : LOCAL_MODELS[1].id,
     settings: { ...SERVER_DEFAULTS },
     serverModels: [SERVER_DEFAULTS.model],
     chats: [],
@@ -685,11 +686,6 @@
       if (!L.tf) L.tf = await import(TF_URL);
       const { pipeline } = L.tf;
       const hasGPU = !!navigator.gpu;
-      const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-      const lowMemory = (navigator.deviceMemory && navigator.deviceMemory < 4) || mobile;
-      if (lowMemory && state.localId === "onnx-community/Qwen2.5-1.5B-Instruct") {
-        throw new Error("이 기기는 메모리가 부족해 ARαNX Plus를 실행하기 어렵습니다. ARαNX Lite를 선택해 주세요.");
-      }
 
       const progress_callback = (p) => {
         if (p.status !== "progress" || typeof p.progress !== "number") return;
@@ -702,7 +698,7 @@
 
       try {
         L.gen = await pipeline("text-generation", state.localId, {
-          device: hasGPU ? "webgpu" : "wasm",
+          device: hasGPU && !IS_MOBILE ? "webgpu" : "wasm",
           dtype: "q4",
           progress_callback,
         });
@@ -751,7 +747,7 @@
     });
 
     await gen(history, {
-      max_new_tokens: 512,
+      max_new_tokens: IS_MOBILE ? 256 : 512,
       do_sample: true,
       temperature: 0.7,
       streamer,
