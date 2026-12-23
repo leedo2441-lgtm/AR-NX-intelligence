@@ -625,7 +625,7 @@
   /* ---------- Config ---------- */
 
   // 브라우저 내장 모델. Transformers.js가 Hugging Face에서 가중치를 받아 실행합니다.
-  const TF_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0";
+  const TF_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
   const IS_MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   const LOCAL_MODELS = [
     { id: "onnx-community/gemma-3-270m-it-ONNX", label: "ARαNX Gemma", note: "270M · 폰 기본, 다국어 지원", dtype: "q4f16", device: "wasm", webgpuDtype: "q4" },
