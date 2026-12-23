@@ -684,7 +684,8 @@
   // 대화 기록을 이 기기의 브라우저(localStorage)에 저장합니다.
   function saveChats() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ chats: state.chats, activeId: state.activeId }));
+      const clean = state.chats.map((c) => ({ ...c, messages: c.messages.filter((m) => !m.error) }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ chats: clean, activeId: state.activeId }));
     } catch (_) {
       // 저장 공간이 부족하면 조용히 넘어갑니다. 대화는 화면에서는 계속 보입니다.
     }
@@ -696,7 +697,9 @@
       if (saved && Array.isArray(saved.chats)) {
         state.chats = saved.chats.map((c) => ({
           ...c,
-          messages: (c.messages || []).map((m) => ({ ...m, streaming: false })),
+          messages: (c.messages || [])
+            .filter((m) => !m.error && !(m.role === "assistant" && !String(m.content || "").trim()))
+            .map((m) => ({ ...m, streaming: false })),
         }));
         state.activeId = saved.activeId;
       }
